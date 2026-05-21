@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🚫 금칙어 게임</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* ===================== VARIABLES & RESET ===================== */
+    :root {
+      --pink:        #FF8FAB;
+      --pink-light:  #FFD6E0;
+      --pink-dark:   #D95F82;
+      --blue:        #A8D8EA;
+      --blue-light:  #DAF0FA;
+      --yellow:      #FCE4A8;
+      --yellow-dark: #F0B429;
+      --green:       #B8F0C8;
+      --green-dark:  #3DAA70;
+      --purple:      #C8B8F8;
+      --purple-dark: #8F7AC8;
+      --red:         #FFB3B3;
+      --red-dark:    #D94F4F;
+      --bg:          #FFF5F7;
+      --card:        #FFFFFF;
+      --text:        #4A4A6A;
+      --muted:       #9898BB;
+      --border:      #EDD8EA;
+      --shadow:      0 6px 24px rgba(200, 100, 150, 0.12);
+      --shadow-md:   0 10px 40px rgba(200, 100, 150, 0.2);
+      --r:   24px;
+      --r-sm: 14px;
+      --r-xs: 8px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Nunito', 'Segoe UI', sans-serif;
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse at 15% 15%, rgba(255,214,224,.5) 0%, transparent 55%),
+        radial-gradient(ellipse at 85% 85%, rgba(168,216,234,.35) 0%, transparent 55%);
+      min-height: 100vh;
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ===================== SCREENS ===================== */
+    .screen { display: none; min-height: 100vh; padding: 20px; }
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #screen-playing.active { justify-content: flex-start; padding-top: 16px; }
+
+    /* ===================== CARDS ===================== */
+    .card {
+      background: var(--card);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding: 32px;
+      width: 100%;
+      max-width: 480px;
+    }
+    .card-wide { max-width: 680px; }
+
+    /* ===================== TYPOGRAPHY ===================== */
+    .game-title {
+      font-size: 2.8rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--pink-dark), var(--purple-dark));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-align: center;
+      line-height: 1.15;
+    }
+    .subtitle { color: var(--muted); text-align: center; margin-top: 6px; font-size: .95rem; }
+    h2 { font-size: 1.35rem; font-weight: 800; }
+    h3 { font-size: 1.05rem; font-weight: 700; }
+    label { font-size: .85rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 6px; }
+
+    /* ===================== BUTTONS ===================== */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 13px 26px; border: none; border-radius: 50px;
+      font-family: inherit; font-size: .95rem; font-weight: 800;
+      cursor: pointer; transition: transform .15s, box-shadow .15s;
+      text-decoration: none; white-space: nowrap;
+    }
+    .btn:hover  { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+    .btn-full { width: 100%; }
+    .btn-sm   { padding: 8px 16px; font-size: .82rem; }
+    .btn-lg   { padding: 16px 36px; font-size: 1.05rem; }
+
+    .btn-pink   { background: linear-gradient(135deg, var(--pink), var(--pink-dark)); color:#fff; box-shadow: 0 4px 16px rgba(217,95,130,.35); }
+    .btn-blue   { background: var(--blue-light); color: var(--text); }
+    .btn-yellow { background: linear-gradient(135deg, var(--yellow), var(--yellow-dark)); color: #7A5000; box-shadow: 0 4px 14px rgba(240,180,41,.3); }
+    .btn-green  { background: linear-gradient(135deg, var(--green), var(--green-dark)); color:#fff; box-shadow: 0 4px 14px rgba(61,170,112,.3); }
+    .btn-purple { background: linear-gradient(135deg, var(--purple), var(--purple-dark)); color:#fff; box-shadow: 0 4px 14px rgba(143,122,200,.3); }
+    .btn-ghost  { background: transparent; border: 2px solid var(--border); color: var(--muted); }
+
+    /* ===================== INPUTS ===================== */
+    .input {
+      width: 100%; padding: 13px 18px;
+      border: 2px solid var(--border); border-radius: 50px;
+      font-family: inherit; font-size: .95rem; color: var(--text);
+      background: #fff; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .input:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255,143,171,.15); }
+    .input-row   { display: flex; gap: 8px; align-items: center; }
+
+    /* ===================== DIVIDER ===================== */
+    .divider {
+      display: flex; align-items: center; gap: 12px;
+      margin: 22px 0; color: var(--muted); font-size: .85rem; font-weight: 700;
+    }
+    .divider::before, .divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    /* ===================== ALERTS ===================== */
+    .alert {
+      padding: 11px 16px; border-radius: var(--r-sm); font-weight: 700;
+      font-size: .88rem; margin-top: 12px;
+      display: none; animation: fadeIn .3s ease;
+    }
+    .alert.show   { display: block; }
+    .alert-error  { background: var(--red);       color: var(--red-dark); }
+    .alert-success{ background: var(--green);      color: var(--green-dark); }
+    .alert-info   { background: var(--blue-light); color: #2A7090; }
+
+    /* ===================== TIMER ===================== */
+    .timer {
+      font-size: 2rem; font-weight: 900; color: var(--pink-dark);
+      transition: color .3s; min-width: 52px; text-align: center;
+    }
+    .timer.urgent { color: var(--red-dark); animation: timerPulse .45s infinite; }
+    @keyframes timerPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+
+    /* ===================== 마지막 10초 카운트다운 오버레이 ===================== */
+    #countdown-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none; z-index: 200;
+      opacity: 0; transition: opacity .25s;
+    }
+    #countdown-overlay.visible { opacity: 1; }
+    #countdown-number {
+      font-size: 9rem; font-weight: 900;
+      color: var(--red-dark);
+      text-shadow: 0 0 40px rgba(220,50,50,.45), 0 4px 16px rgba(0,0,0,.25);
+      animation: countPop .55s cubic-bezier(.22,.68,0,1.4);
+    }
+    @keyframes countPop {
+      0%   { transform: scale(1.6); opacity: 0; }
+      100% { transform: scale(1);   opacity: 1; }
+    }
+
+    /* ===================== PLAYER LIST ===================== */
+    .player-list { display: flex; flex-direction: column; gap: 9px; margin: 14px 0; }
+    .player-item {
+      display: flex; align-items: center; gap: 11px;
+      padding: 11px 15px; background: var(--bg); border-radius: var(--r-sm);
+    }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem; flex-shrink: 0; font-weight: 900;
+    }
+    .player-name { flex: 1; font-weight: 700; font-size: .92rem; }
+    .badge {
+      font-size: .72rem; font-weight: 800; padding: 3px 10px;
+      border-radius: 50px; white-space: nowrap;
+    }
+    .badge-host    { background: var(--yellow);      color: #7A5000; }
+    .badge-ready   { background: var(--green);       color: #1E6040; }
+    .badge-waiting { background: var(--red);         color: var(--red-dark); }
+    .badge-target  { background: var(--pink-light);  color: var(--pink-dark); }
+    .badge-me      { background: var(--purple);      color: var(--purple-dark); font-size:.68rem; }
+
+    /* ===================== ROOM CODE ===================== */
+    .room-code-box {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 18px; background: var(--yellow); border-radius: var(--r-sm); margin: 12px 0;
+    }
+    .room-code { flex: 1; font-size: 1.5rem; font-weight: 900; letter-spacing: 3px; color: #7A5000; }
+
+    /* ===================== CHIPS ===================== */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .chip {
+      padding: 8px 15px; border-radius: 50px; font-size: .88rem; font-weight: 700;
+      cursor: pointer; transition: all .18s; user-select: none;
+    }
+    .chip-sug  { background: var(--blue-light); color: var(--text); }
+    .chip-sug:hover { background: var(--blue); transform: translateY(-1px); }
+    .chip-vote { background: var(--purple); color: #fff; }
+    .chip-vote:hover { background: var(--purple-dark); transform: translateY(-1px); }
+    .chip-vote.voted  { background: var(--purple-dark); transform: scale(1.06); }
+    .chip-vote.faded  { opacity: .45; cursor: not-allowed; }
+    .chip-vote .vc { background: rgba(255,255,255,.28); border-radius: 50px; padding: 2px 7px; font-size: .78rem; margin-left: 4px; }
+
+    /* ===================== TARGET CARD ===================== */
+    .target-card {
+      background: linear-gradient(135deg, var(--pink-light), var(--yellow));
+      border-radius: var(--r-sm); padding: 20px; text-align: center; margin: 14px 0;
+    }
+    .target-emoji { font-size: 2.6rem; margin-bottom: 6px; }
+    .target-name  { font-size: 1.25rem; font-weight: 900; }
+
+    /* ===================== FORBIDDEN WORD BOX ===================== */
+    .fw-box {
+      background: linear-gradient(135deg, var(--pink-light), var(--purple));
+      border-radius: var(--r-sm); padding: 16px 24px; text-align: center; margin: 14px 0;
+    }
+    .fw-label { font-size: .72rem; font-weight: 800; color: var(--pink-dark); letter-spacing: 1px; text-transform:uppercase; margin-bottom: 4px; }
+    .fw-word  { font-size: 2.2rem; font-weight: 900; color: var(--pink-dark); }
+    .fw-hidden { color: transparent; background: var(--muted); border-radius: 6px; padding: 0 6px; }
+
+    /* ===================== PROGRESS BAR ===================== */
+    .pbar { height: 8px; background: var(--border); border-radius: 50px; overflow: hidden; margin: 6px 0; }
+    .pbar-fill { height:100%; border-radius:50px; background:linear-gradient(90deg,var(--pink),var(--purple)); transition:width .35s ease; }
+
+    /* ===================== CHAT ===================== */
+    .chat-wrap { height: 280px; overflow-y: auto; display:flex; flex-direction:column; gap:8px; padding:14px; background:var(--bg); border-radius:var(--r-sm); margin:12px 0; scroll-behavior:smooth; }
+    .msg       { display:flex; flex-direction:column; max-width:78%; }
+    .msg.mine  { align-self:flex-end; align-items:flex-end; }
+    .msg.theirs{ align-self:flex-start; align-items:flex-start; }
+    .msg-sender{ font-size:.72rem; color:var(--muted); font-weight:700; margin-bottom:3px; }
+    .bubble { padding:10px 14px; border-radius:18px; font-size:.93rem; line-height:1.45; word-break:break-word; }
+    .mine .bubble   { background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; border-bottom-right-radius:4px; }
+    .theirs .bubble { background:#fff; color:var(--text); border-bottom-left-radius:4px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+    .bubble.forbidden { background:linear-gradient(135deg,#FFB3B3,var(--red-dark)) !important; color:#fff !important; animation:shake .45s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+    .caught-tag { font-size:.75rem; color:var(--red-dark); font-weight:800; margin-top:3px; }
+
+    /* ===================== GAME HEADER ===================== */
+    .game-hdr {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:13px 18px; background:#fff; border-radius:var(--r-sm);
+      box-shadow:var(--shadow); margin-bottom:12px; width:100%; max-width:680px;
+    }
+    .game-hdr-section { display:flex; flex-direction:column; gap:2px; }
+    .game-hdr-label   { font-size:.68rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+    .game-hdr-value   { font-weight:900; font-size:1rem; }
+    .fw-live          { font-size:1.1rem; font-weight:900; color:var(--pink-dark); }
+
+    /* ===================== 금칙어 카드 (자유채팅 화면) ===================== */
+    .fw-card { display:flex; align-items:center; gap:8px; background:#fff; border:2px solid var(--border); border-radius:50px; padding:6px 14px; font-size:.88rem; box-shadow:0 2px 8px rgba(200,100,150,.08); }
+    .fw-card-mine { border-color:var(--pink); background:var(--pink-light); }
+    .fw-name { font-weight:700; color:var(--muted); }
+    .fw-word { font-weight:900; color:var(--pink-dark); }
+    .fw-hidden-word { color:var(--muted); letter-spacing:2px; }
+    .caught-toast { background:var(--red-dark); color:#fff; font-weight:700; }
+
+    /* ===================== EMOJI REACTIONS ===================== */
+    .emoji-row { display:flex; gap:7px; justify-content:center; margin-bottom:8px; }
+    .emoji-btn { font-size:1.3rem; cursor:pointer; background:#fff; border:2px solid var(--border); border-radius:50px; padding:5px 11px; transition:all .18s; }
+    .emoji-btn:hover { transform:scale(1.25); border-color:var(--pink); }
+
+    .reaction-pool { position:fixed; bottom:90px; right:18px; display:flex; flex-direction:column-reverse; gap:7px; pointer-events:none; z-index:999; }
+    .reaction-toast { background:#fff; border-radius:50px; padding:8px 15px; font-size:.92rem; box-shadow:var(--shadow); animation:rSlide .3s ease, rFade .3s ease 2.5s forwards; }
+    @keyframes rSlide { from{transform:translateX(80px);opacity:0} to{transform:translateX(0);opacity:1} }
+    @keyframes rFade  { to{opacity:0;transform:translateX(80px)} }
+
+    /* ===================== SCOREBOARD ===================== */
+    .scoreboard { display:flex; flex-direction:column; gap:8px; }
+    .score-row  { display:flex; align-items:center; gap:12px; padding:11px 15px; background:var(--bg); border-radius:var(--r-sm); }
+    .score-rank { font-size:1.25rem; font-weight:900; min-width:30px; text-align:center; }
+    .score-name { flex:1; font-weight:700; }
+    .score-pts  { font-weight:900; font-size:1.05rem; }
+    .score-pos  { color:var(--green-dark); }
+    .score-neg  { color:var(--red-dark); }
+    .score-zero { color:var(--muted); }
+
+    /* ===================== CAUGHT / SAFE BANNERS ===================== */
+    .banner { border-radius:var(--r-sm); padding:15px; text-align:center; font-weight:800; font-size:1rem; margin:12px 0; color:#fff; }
+    .banner-caught { background:linear-gradient(135deg,#FF7777,var(--red-dark)); }
+    .banner-safe   { background:linear-gradient(135deg,var(--green),var(--green-dark)); }
+
+    /* ===================== CAUGHT FLASH OVERLAY ===================== */
+    #caught-overlay {
+      position:fixed; inset:0; z-index:9999;
+      pointer-events:none; opacity:0;
+      background: radial-gradient(ellipse at center, rgba(255,60,60,.55) 0%, rgba(200,0,0,.3) 100%);
+      border: 6px solid rgba(255,0,0,.6);
+    }
+    #caught-overlay.flash {
+      animation: caughtFlash .7s ease forwards;
+    }
+    @keyframes caughtFlash {
+      0%  { opacity:0; }
+      20% { opacity:1; }
+      100%{ opacity:0; }
+    }
+    /* caught system message in chat */
+    .msg-system { align-self:center; text-align:center; width:100%; }
+    .bubble-system {
+      display:inline-block; padding:8px 16px;
+      border-radius:50px; font-size:.82rem; font-weight:800;
+      background:linear-gradient(135deg,#FF7777,var(--red-dark));
+      color:#fff; animation:shake .45s ease;
+    }
+    .bubble-system.action { background:linear-gradient(135deg,var(--purple),var(--purple-dark)); }
+
+    /* ===================== HINT BOX ===================== */
+    .hint-box {
+      background:linear-gradient(135deg,var(--yellow),var(--pink-light)); border-radius:var(--r-sm);
+      padding:12px 16px; text-align:center; font-weight:700; font-size:.92rem;
+      margin-bottom:12px; width:100%; max-width:680px;
+    }
+
+    /* ===================== MISC UTILS ===================== */
+    .row   { display:flex; gap:10px; }
+    .row .btn { flex:1; }
+    .mt-8  { margin-top:8px; }
+    .mt-12 { margin-top:12px; }
+    .mt-16 { margin-top:16px; }
+    .mt-24 { margin-top:24px; }
+    .tc    { text-align:center; }
+
+    /* ===================== ANIMATIONS ===================== */
+    @keyframes fadeIn    { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes revealPop { 0%{transform:scale(.4);opacity:0} 70%{transform:scale(1.08)} 100%{transform:scale(1);opacity:1} }
+    .fade-in       { animation: fadeIn .4s ease; }
+    .reveal-pop    { animation: revealPop .6s cubic-bezier(.34,1.56,.64,1); }
+
+    /* ===================== RESPONSIVE ===================== */
+    @media (max-width:480px) {
+      .card { padding:22px 18px; }
+      .game-title { font-size:2.2rem; }
+      .chat-wrap { height:230px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- =========================================================
+     SCREEN 1 · LOBBY
+     ========================================================= -->
+<div id="screen-lobby" class="screen active">
+  <div class="card fade-in">
+    <div class="game-title">🚫 금칙어 게임</div>
+    <p class="subtitle">친구들과 함께하는 금칙어 파티 게임!</p>
+
+    <div class="mt-24">
+      <label>닉네임 (선택)</label>
+      <input id="nick-input" class="input" type="text" placeholder="귀여운 닉네임을 입력하세요" maxlength="15" />
+    </div>
+
+    <div id="lobby-alert" class="alert"></div>
+
+    <div class="mt-16">
+      <button class="btn btn-pink btn-full btn-lg" onclick="createRoom()">🏠 방 만들기</button>
+    </div>
+
+    <div class="divider">또는 코드로 입장</div>
+
+    <div>
+      <label>방 코드</label>
+      <div class="input-row">
+        <input id="code-input" class="input" type="text" placeholder="방 코드 입력 (예: A3F9B2)"
+               maxlength="10" style="text-transform:uppercase;letter-spacing:2px;" />
+        <button class="btn btn-blue" onclick="joinByCode()">입장 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 2 · WAITING ROOM
+     ========================================================= -->
+<div id="screen-room" class="screen">
+  <div class="card card-wide fade-in">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <h2>🎮 대기실</h2>
+      <span id="room-player-count" style="font-size:.85rem;color:var(--muted);font-weight:700;"></span>
+    </div>
+
+    <div class="room-code-box">
+      <div>
+        <div style="font-size:.72rem;font-weight:800;color:#7A5000;margin-bottom:2px;">방 코드</div>
+        <div class="room-code" id="room-code-display">------</div>
+      </div>
+      <button class="btn btn-sm btn-yellow" onclick="copyLink()" style="margin-left:auto;">🔗 링크 복사</button>
+    </div>
+
+    <div id="room-alert" class="alert"></div>
+
+    <h3 style="margin-bottom:4px;">플레이어 목록</h3>
+    <div id="room-player-list" class="player-list"></div>
+
+    <div id="host-actions" style="display:none;margin-top:18px;">
+      <button class="btn btn-pink btn-full btn-lg" onclick="startGame()">🚀 게임 시작!</button>
+      <p style="text-align:center;font-size:.78rem;color:var(--muted);margin-top:7px;">최소 2명 · 모든 플레이어가 준비해야 시작 가능</p>
+    </div>
+    <div id="guest-actions" style="display:none;margin-top:18px;">
+      <button class="btn btn-full btn-lg" id="ready-btn" onclick="toggleReady()">✅ 준비 완료</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 3 · SUBMISSION PHASE
+     ========================================================= -->
+<div id="screen-submission" class="screen">
+  <div class="card card-wide fade-in">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span style="font-size:.82rem;font-weight:800;color:var(--muted);">금칙어 설정 <span id="sub-round">1</span> / <span id="sub-total">?</span></span>
+      <div style="display:flex;align-items:center;gap:7px;">⏰ <span class="timer" id="sub-timer">30</span></div>
+    </div>
+
+    <h2 class="tc" style="margin-bottom:4px;">금칙어를 정해주세요! 🤫</h2>
+    <p class="tc" style="color:var(--muted);font-size:.88rem;">이번 라운드 타겟 플레이어</p>
+
+    <div class="target-card">
+      <div class="target-emoji">🎯</div>
+      <div class="target-name" id="sub-target-name"></div>
+    </div>
+
+    <!-- Shown to the TARGET PLAYER -->
+    <div id="sub-target-view" style="display:none;text-align:center;padding:20px 0;color:var(--muted);">
+      <div style="font-size:3rem;margin-bottom:10px;">😴</div>
+      <p style="font-weight:700;">다른 플레이어들이 당신의 금칙어를 정하고 있어요...</p>
+      <p style="margin-top:8px;font-size:.85rem;">두 눈을 감고 기다려주세요!</p>
+    </div>
+
+    <!-- Shown to OTHER PLAYERS -->
+    <div id="sub-form-view" style="display:none;">
+      <label>💡 직접 입력</label>
+      <div class="input-row">
+        <input id="sub-word" class="input" type="text" placeholder="금칙어를 입력하세요..." maxlength="20" />
+        <button class="btn btn-pink" id="sub-submit-btn" onclick="submitWord()">제출 ✓</button>
+      </div>
+
+      <div class="mt-12">
+        <label>또는 추천 단어를 클릭하세요 👇</label>
+        <div class="chips" id="sub-chips"></div>
+      </div>
+
+      <div id="sub-done-alert" class="alert alert-success" style="display:none;">
+        ✅ 제출 완료! 다른 플레이어를 기다리는 중...
+      </div>
+    </div>
+
+    <div class="mt-12">
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:4px;">
+        제출 현황: <span id="sub-prog-text">0 / 0</span>
+      </div>
+      <div class="pbar"><div class="pbar-fill" id="sub-prog-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 4 · VOTING PHASE
+     ========================================================= -->
+<div id="screen-voting" class="screen">
+  <div class="card card-wide fade-in">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2>🗳️ 투표 시간!</h2>
+      <div style="display:flex;align-items:center;gap:7px;">⏰ <span class="timer" id="vote-timer">20</span></div>
+    </div>
+
+    <p style="color:var(--muted);font-size:.9rem;">
+      <strong id="vote-target-name" style="color:var(--text)"></strong>의 금칙어를 골라주세요!
+    </p>
+
+    <!-- Shown to the TARGET PLAYER -->
+    <div id="vote-target-view" style="display:none;text-align:center;padding:24px 0;color:var(--muted);">
+      <div style="font-size:3rem;margin-bottom:10px;">🙈</div>
+      <p style="font-weight:700;">다른 플레이어들이 투표 중이에요...</p>
+      <p style="margin-top:8px;font-size:.85rem;">당신의 금칙어 <strong>2개</strong>가 곧 결정돼요!</p>
+    </div>
+
+    <!-- Shown to OTHER PLAYERS -->
+    <div id="vote-options-view" style="display:none;">
+      <div style="background:var(--yellow);border-radius:var(--r-xs);padding:8px 12px;font-size:.8rem;font-weight:800;color:#7A5000;margin-bottom:10px;">
+        ⭐ 투표 수 상위 <strong>2개</strong>가 금칙어로 선정됩니다. 1개만 골라주세요!
+      </div>
+      <!-- 통합 투표 목록 (서버에서 단어 + 행동 함께 전달) -->
+      <div id="vote-items-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div id="vote-done-alert" class="alert alert-success" style="display:none;margin-top:10px;">
+        ✅ 투표 완료! 결과를 기다리는 중...
+      </div>
+    </div>
+
+    <div class="mt-12">
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:4px;">
+        투표 현황: <span id="vote-prog-text">0 / 0</span>
+      </div>
+      <div class="pbar"><div class="pbar-fill" id="vote-prog-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 5 · REVEAL PHASE
+     ========================================================= -->
+<div id="screen-reveal" class="screen">
+  <div class="card fade-in" style="text-align:center;">
+    <div style="font-size:3.5rem;margin-bottom:8px;" id="reveal-emoji">🎉</div>
+    <h2 id="reveal-title">금칙어가 결정됐어요!</h2>
+
+    <div class="fw-box" style="margin:24px 0;">
+      <div class="fw-label">금칙어</div>
+      <div class="fw-word reveal-pop" id="reveal-word"></div>
+    </div>
+
+    <p id="reveal-msg" style="color:var(--muted);font-size:.92rem;"></p>
+
+    <div style="margin-top:20px;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <span style="color:var(--muted);font-size:.9rem;">⏱️ 곧 게임이 시작돼요!</span>
+      <span class="timer" id="reveal-timer">4</span>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 5.5 · TOPIC VOTE
+     ========================================================= -->
+<div id="screen-topic-vote" class="screen">
+  <div class="card card-wide fade-in">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <h2>🗳️ 대화 주제 투표</h2>
+      <div style="display:flex;align-items:center;gap:6px;">
+        ⏰ <span class="timer" id="topic-timer">10</span>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:.88rem;margin-bottom:16px;">가장 많이 투표된 주제로 대화해요! (익명)</p>
+
+    <div id="topic-options" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+    <div id="topic-done-alert" class="alert alert-success" style="display:none;margin-top:14px;">
+      ✅ 투표 완료! 결과를 기다리는 중...
+    </div>
+
+    <!-- 커스텀 주제 추가 -->
+    <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+      <div style="font-size:.75rem;font-weight:800;color:var(--muted);margin-bottom:6px;">✏️ 주제 직접 추가하기</div>
+      <div class="input-row">
+        <input id="custom-topic-input" class="input" type="text" placeholder="대화 주제를 입력하세요..." maxlength="50" />
+        <button class="btn btn-pink btn-sm" onclick="addCustomTopic()">추가</button>
+      </div>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div style="font-size:.75rem;font-weight:800;color:var(--muted);margin-bottom:6px;">📊 투표 현황</div>
+      <div id="topic-progress-wrap" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 6 · PLAYING PHASE (Chat Gameplay)
+     ========================================================= -->
+<div id="screen-playing" class="screen">
+
+  <!-- Top header bar -->
+  <div class="game-hdr">
+    <div class="game-hdr-section">
+      <div class="game-hdr-label">🎮 자유 채팅</div>
+      <div class="game-hdr-value" style="font-size:.8rem;">자기 금칙어 말하면 감점!</div>
+      <div id="play-round-badge" style="font-size:.72rem;font-weight:800;color:var(--purple-dark);margin-top:2px;"></div>
+    </div>
+    <div class="game-hdr-section" style="text-align:right;">
+      <div class="game-hdr-label">⏰ 남은 시간</div>
+      <div class="timer" id="play-timer" style="font-size:1.5rem;margin:0;">240</div>
+    </div>
+  </div>
+
+  <!-- 선정된 대화 주제 -->
+  <div id="play-topic-banner" style="width:100%;max-width:680px;background:var(--yellow);border-radius:var(--r);padding:10px 16px;margin-bottom:10px;display:none;">
+    <div style="font-size:.72rem;font-weight:800;color:#7A5000;margin-bottom:2px;">💬 오늘의 대화 주제</div>
+    <div id="play-topic-text" style="font-weight:900;font-size:1rem;color:#4A3000;"></div>
+  </div>
+
+  <!-- 금칙어 목록 -->
+  <div style="width:100%;max-width:680px;">
+    <div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:6px;text-align:center;">
+      🚫 금칙어 목록 (자신의 금칙어는 알 수 없어요!)
+    </div>
+    <div id="play-fw-list" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px;"></div>
+  </div>
+
+  <!-- 점수판 -->
+  <div style="width:100%;max-width:680px;background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:12px 18px;margin-bottom:10px;">
+    <div style="font-size:.78rem;font-weight:800;color:var(--muted);margin-bottom:6px;">📊 금칙어 발언 횟수 (본인 횟수는 비공개)</div>
+    <div id="play-scoreboard"></div>
+  </div>
+
+  <!-- Chat card -->
+  <div style="width:100%;max-width:680px;background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:18px;flex:1;display:flex;flex-direction:column;min-height:200px;">
+    <!-- Emoji reaction buttons -->
+    <div class="emoji-row">
+      <button class="emoji-btn" onclick="sendReaction('😂')">😂</button>
+      <button class="emoji-btn" onclick="sendReaction('😡')">😡</button>
+      <button class="emoji-btn" onclick="sendReaction('👀')">👀</button>
+      <button class="emoji-btn" onclick="sendReaction('🫢')">🫢</button>
+      <button class="emoji-btn" onclick="sendReaction('🤔')">🤔</button>
+      <button class="emoji-btn" onclick="sendReaction('🎉')">🎉</button>
+    </div>
+
+    <!-- Chat messages -->
+    <div class="chat-wrap" id="chat-wrap"></div>
+
+    <!-- Chat input -->
+    <div class="input-row" style="margin-top:10px;">
+      <input id="chat-input" class="input" type="text" placeholder="메시지를 입력하세요..." maxlength="200" />
+      <button class="btn btn-pink" onclick="sendChat()">전송</button>
+    </div>
+  </div>
+
+  <!-- Floating reactions -->
+  <div class="reaction-pool" id="reaction-pool"></div>
+</div>
+
+<!-- =========================================================
+     SCREEN 7 · ROUND RESULT
+     ========================================================= -->
+<div id="screen-result" class="screen">
+  <div class="card card-wide fade-in">
+    <div class="tc" style="margin-bottom:18px;">
+      <div style="font-size:4rem;margin-bottom:8px;" id="result-emoji">🎲</div>
+      <h2 id="result-title">라운드 종료!</h2>
+      <p style="color:var(--muted);margin-top:5px;font-size:.9rem;" id="result-subtitle"></p>
+    </div>
+
+    <div class="fw-box">
+      <div class="fw-label">이번 라운드 금칙어</div>
+      <div class="fw-word" id="result-fw"></div>
+    </div>
+
+    <div id="result-caught-banner" class="banner banner-caught" style="display:none;"></div>
+    <div id="result-safe-banner"   class="banner banner-safe"   style="display:none;"></div>
+
+    <h3 style="margin:16px 0 8px;">📊 점수판</h3>
+    <div class="scoreboard" id="result-scoreboard"></div>
+
+    <div style="margin-top:18px;" id="result-actions"></div>
+  </div>
+</div>
+
+<!-- =========================================================
+     SCREEN 8 · GAME OVER
+     ========================================================= -->
+<div id="screen-gameover" class="screen">
+  <div class="card fade-in tc">
+    <div style="font-size:4rem;margin-bottom:10px;">🏆</div>
+    <h2>게임 종료!</h2>
+    <p class="subtitle" style="margin-bottom:20px;">금칙어 발언 횟수 (적을수록 우승!)</p>
+    <div class="scoreboard" id="go-scoreboard" style="text-align:left;"></div>
+    <p style="margin-top:18px;color:var(--muted);font-size:.82rem;">잠시 후 대기실로 돌아갑니다...</p>
+  </div>
+</div>
+
+
+<!-- Caught flash overlay (full-screen red flash effect) -->
+<div id="caught-overlay"></div>
+
+<!-- =========================================================
+     CLIENT-SIDE JAVASCRIPT
+     ========================================================= -->
+<script>
+// ===========================================================
+// SOCKET & GLOBAL STATE
+// ===========================================================
+
+const socket = io();
+
+// All client state lives here — never controls game logic
+const S = {
+  myId:        null,   // socket.id
+  myNickname:  '',
+  roomId:      null,
+  isHost:      false,
+  isTarget:    false,  // Am I the word-setting target?
+  isReady:     false,
+  currentTargetName: '',
+  players:     [],
+  othersForbiddenWords: [], // [{ id, nickname, word }] — other players' forbidden words
+};
+
+// Avatars
+const AV_BG    = ['#FFD6E0','#D4F0FA','#FCE4A8','#B8F0C8','#C8B8F8','#FFB3B3','#D4E8FF','#F8E0B8'];
+const AV_EMOJI = ['🐱','🐶','🐰','🐧','🐻','🦊','🐼','🐸'];
+
+// ===========================================================
+// SCREEN MANAGER
+// ===========================================================
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+}
+
+// ===========================================================
+// INIT — check for /room/:id in URL on load
+// ===========================================================
+
+window.addEventListener('load', () => {
+  const m = window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)$/i);
+  if (m) {
+    document.getElementById('code-input').value = m[1].toUpperCase();
+    document.getElementById('code-input').focus();
+  }
+  showScreen('lobby');
+});
+
+// ===========================================================
+// LOBBY
+// ===========================================================
+
+function getNickname() { return document.getElementById('nick-input').value.trim(); }
+function getCode()     { return document.getElementById('code-input').value.trim().toUpperCase(); }
+
+function lobbyAlert(msg, type = 'error') {
+  const el = document.getElementById('lobby-alert');
+  el.textContent = msg;
+  el.className = `alert alert-${type} show`;
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function createRoom() {
+  socket.emit('create-room', { nickname: getNickname() }, (res) => {
+    if (!res.success) return lobbyAlert(res.error);
+    S.myId       = socket.id;
+    S.myNickname = res.player.nickname;
+    S.roomId     = res.roomId;
+    S.isHost     = true;
+    S.isReady    = true;
+    window.history.pushState({}, '', `/room/${res.roomId}`);
+    renderRoom(res.room);
+    showScreen('room');
+  });
+}
+
+function joinByCode() {
+  const code = getCode();
+  if (!code) return lobbyAlert('방 코드를 입력해주세요!');
+  socket.emit('join-room', { roomId: code, nickname: getNickname() }, (res) => {
+    if (!res.success) return lobbyAlert(res.error);
+    S.myId       = socket.id;
+    S.myNickname = res.player.nickname;
+    S.roomId     = res.roomId;
+    S.isHost     = false;
+    S.isReady    = false;
+    window.history.pushState({}, '', `/room/${res.roomId}`);
+    renderRoom(res.room);
+    showScreen('room');
+  });
+}
+
+// ===========================================================
+// WAITING ROOM
+// ===========================================================
+
+function renderRoom(room) {
+  S.players = room.players;
+  S.isHost  = room.hostId === S.myId;
+
+  document.getElementById('room-code-display').textContent  = room.roomId;
+  document.getElementById('room-player-count').textContent  = `${room.players.length}명 / 8명`;
+
+  const list = document.getElementById('room-player-list');
+  list.innerHTML = '';
+  room.players.forEach((p, i) => {
+    const isMe = p.id === S.myId;
+    const div  = document.createElement('div');
+    div.className = 'player-item';
+
+    let badge = '';
+    if (p.isHost)        badge = `<span class="badge badge-host">👑 방장</span>`;
+    else if (p.isReady)  badge = `<span class="badge badge-ready">✅ 준비</span>`;
+    else                 badge = `<span class="badge badge-waiting">⏳ 대기</span>`;
+
+    div.innerHTML = `
+      <div class="avatar" style="background:${AV_BG[i%AV_BG.length]}">${AV_EMOJI[i%AV_EMOJI.length]}</div>
+      <div class="player-name">${esc(p.nickname)}${isMe ? ' <span class="badge badge-me">나</span>' : ''}</div>
+      ${badge}
+    `;
+    list.appendChild(div);
+  });
+
+  if (S.isHost) {
+    document.getElementById('host-actions').style.display  = 'block';
+    document.getElementById('guest-actions').style.display = 'none';
+  } else {
+    document.getElementById('host-actions').style.display  = 'none';
+    document.getElementById('guest-actions').style.display = 'block';
+    const me = room.players.find(p => p.id === S.myId);
+    if (me) { S.isReady = me.isReady; updateReadyBtn(); }
+  }
+}
+
+function updateReadyBtn() {
+  const btn = document.getElementById('ready-btn');
+  if (S.isReady) {
+    btn.textContent = '😴 준비 취소';
+    btn.className = 'btn btn-ghost btn-full btn-lg';
+  } else {
+    btn.textContent = '✅ 준비 완료';
+    btn.className = 'btn btn-green btn-full btn-lg';
+  }
+}
+
+function toggleReady() {
+  socket.emit('toggle-ready');
+  S.isReady = !S.isReady;
+  updateReadyBtn();
+}
+
+function startGame() { socket.emit('start-game'); }
+
+function copyLink() {
+  const url = `${location.origin}/room/${S.roomId}`;
+  navigator.clipboard.writeText(url)
+    .then(() => roomAlert('🔗 링크가 복사됐어요!', 'success'))
+    .catch(() => roomAlert(`링크: ${url}`, 'info'));
+}
+
+function roomAlert(msg, type = 'error') {
+  const el = document.getElementById('room-alert');
+  el.textContent = msg;
+  el.className = `alert alert-${type} show`;
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+// ===========================================================
+// SUBMISSION PHASE
+// ===========================================================
+
+let _submitted = false;
+
+function renderSubmission(d) {
+  S.isTarget = d.target.id === S.myId;
+  S.currentTargetName = d.target.nickname;
+  _submitted = false;
+
+  document.getElementById('sub-round').textContent    = d.settingIndex + 1;
+  document.getElementById('sub-total').textContent    = d.totalPlayers;
+  document.getElementById('sub-target-name').textContent = d.target.nickname;
+  setProgBar('sub-prog-bar', 'sub-prog-text', 0, d.totalPlayers - 1);
+
+  if (S.isTarget) {
+    document.getElementById('sub-target-view').style.display = 'block';
+    document.getElementById('sub-form-view').style.display   = 'none';
+  } else {
+    document.getElementById('sub-target-view').style.display = 'none';
+    document.getElementById('sub-form-view').style.display   = 'block';
+
+    document.getElementById('sub-word').value      = '';
+    document.getElementById('sub-done-alert').style.display = 'none';
+    document.getElementById('sub-submit-btn').disabled      = false;
+
+    const chips = document.getElementById('sub-chips');
+    chips.innerHTML = '';
+    d.suggestions.forEach(w => {
+      const c = document.createElement('div');
+      c.className = 'chip chip-sug';
+      c.textContent = w;
+      c.onclick = () => { document.getElementById('sub-word').value = w; submitWord(); };
+      chips.appendChild(c);
+    });
+  }
+
+  updateTimer('sub-timer', d.timer);
+  showScreen('submission');
+}
+
+function submitWord() {
+  if (_submitted) return;
+  const w = document.getElementById('sub-word').value.trim();
+  if (!w) return;
+  socket.emit('submit-word', { word: w });
+  _submitted = true;
+  document.getElementById('sub-done-alert').style.display = 'block';
+  document.getElementById('sub-submit-btn').disabled      = true;
+}
+
+// ===========================================================
+// VOTING PHASE
+// ===========================================================
+
+let _myVotedIndex = null; // 현재 내가 투표한 itemIndex (null = 미투표)
+
+function renderVoting(d) {
+  _myVotedIndex = null;
+  document.getElementById('vote-target-name').textContent = S.currentTargetName;
+  document.getElementById('vote-prog-bar').style.width    = '0%';
+  document.getElementById('vote-prog-text').textContent   = `0 / ${S.players.length - 1}`;
+
+  if (S.isTarget) {
+    document.getElementById('vote-target-view').style.display  = 'block';
+    document.getElementById('vote-options-view').style.display = 'none';
+  } else {
+    document.getElementById('vote-target-view').style.display  = 'none';
+    document.getElementById('vote-options-view').style.display = 'block';
+    document.getElementById('vote-done-alert').style.display   = 'none';
+
+    const list = document.getElementById('vote-items-list');
+    list.innerHTML = '';
+
+    const wordLabel = document.createElement('div');
+    wordLabel.style.cssText = 'font-size:.72rem;font-weight:800;color:var(--pink-dark);margin:4px 0 2px;';
+    wordLabel.textContent = '🚫 단어 금칙어';
+    list.appendChild(wordLabel);
+
+    // 투표 상태 전체 갱신 헬퍼
+    function refreshVoteUI(selectedIdx) {
+      const allItems = list.querySelectorAll('.chip-vote, .vote-action-btn');
+      allItems.forEach((el, elIdx) => {
+        const dataIdx = parseInt(el.dataset.voteIdx);
+        if (selectedIdx === null) {
+          // 취소 상태: 모두 정상
+          el.classList.remove('voted', 'faded');
+          if (el.classList.contains('vote-action-btn')) {
+            el.style.background = '#F0EBFF';
+            el.querySelectorAll('div,span').forEach(s => s.style.color = '');
+          }
+        } else if (dataIdx === selectedIdx) {
+          // 선택된 항목
+          el.classList.add('voted');
+          el.classList.remove('faded');
+          if (el.classList.contains('vote-action-btn')) {
+            el.style.background = 'var(--purple)';
+            el.querySelectorAll('div,span').forEach(s => s.style.color = '#fff');
+          }
+        } else {
+          // 비선택 항목
+          el.classList.remove('voted');
+          el.classList.add('faded');
+          if (el.classList.contains('vote-action-btn')) {
+            el.style.background = '#F0EBFF';
+            el.querySelectorAll('div,span').forEach(s => s.style.color = '');
+          }
+        }
+      });
+      const doneAlert = document.getElementById('vote-done-alert');
+      if (doneAlert) doneAlert.style.display = selectedIdx !== null ? 'block' : 'none';
+    }
+
+    (d.votingItems || []).forEach((item, i) => {
+      if (item.type === 'word') {
+        const chip = document.createElement('div');
+        chip.className = 'chip chip-vote';
+        chip.dataset.voteIdx = i;
+        chip.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-radius:50px;';
+        chip.innerHTML = `<span>${esc(item.value)}</span><span class="vc" id="vi-${i}" style="background:rgba(255,255,255,.28);border-radius:50px;padding:2px 8px;font-size:.78rem;">0</span>`;
+        chip.onclick = () => {
+          if (_myVotedIndex === i) {
+            // 같은 항목 재클릭 → 취소
+            _myVotedIndex = null;
+            socket.emit('vote-item', { itemIndex: i });
+            refreshVoteUI(null);
+          } else {
+            _myVotedIndex = i;
+            socket.emit('vote-item', { itemIndex: i });
+            refreshVoteUI(i);
+          }
+        };
+        list.appendChild(chip);
+
+      } else if (item.type === 'action') {
+        const prevSibling = list.lastElementChild;
+        if (prevSibling && !prevSibling.classList.contains('action-label')) {
+          const actionLabel = document.createElement('div');
+          actionLabel.className = 'action-label';
+          actionLabel.style.cssText = 'font-size:.72rem;font-weight:800;color:var(--purple-dark);margin:10px 0 2px;border-top:1px solid var(--border);padding-top:10px;';
+          actionLabel.textContent = '🎭 행동 금칙어';
+          list.appendChild(actionLabel);
+        }
+        const btn = document.createElement('div');
+        btn.className = 'vote-action-btn';
+        btn.dataset.voteIdx = i;
+        btn.style.cssText = 'background:#F0EBFF;border:2px solid var(--purple);border-radius:14px;padding:10px 14px;cursor:pointer;transition:all .18s;';
+        btn.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <div style="font-weight:800;color:var(--purple-dark);">🎭 ${esc(item.text)}</div>
+              <div style="font-size:.75rem;color:var(--muted);margin-top:2px;">${esc(item.desc)}</div>
+            </div>
+            <span id="vi-${i}" style="font-size:.72rem;font-weight:900;color:var(--purple-dark);background:rgba(143,122,200,.15);border-radius:50px;padding:2px 8px;">0</span>
+          </div>`;
+        btn.onclick = () => {
+          if (_myVotedIndex === i) {
+            // 같은 항목 재클릭 → 취소
+            _myVotedIndex = null;
+            socket.emit('vote-item', { itemIndex: i });
+            refreshVoteUI(null);
+          } else {
+            _myVotedIndex = i;
+            socket.emit('vote-item', { itemIndex: i });
+            refreshVoteUI(i);
+          }
+        };
+        list.appendChild(btn);
+      }
+    });
+  }
+
+  updateTimer('vote-timer', d.timer);
+  showScreen('voting');
+}
+
+// ===========================================================
+// REVEAL PHASE
+// ===========================================================
+
+function renderReveal(d) {
+  S.isTarget      = d.isTarget;
+  S.forbiddenWord = d.forbiddenWord; // null if target
+
+  if (d.isTarget) {
+    document.getElementById('reveal-emoji').textContent = '🤫';
+    document.getElementById('reveal-title').textContent = '금칙어가 정해졌어요!';
+    document.getElementById('reveal-word').textContent  = '???';
+    document.getElementById('reveal-word').classList.add('fw-hidden');
+    document.getElementById('reveal-msg').textContent   = '당신의 금칙어를 알 수 없어요. 조심하세요!';
+  } else {
+    document.getElementById('reveal-emoji').textContent = '🎉';
+    document.getElementById('reveal-title').textContent = '금칙어가 결정됐어요!';
+    document.getElementById('reveal-word').textContent  = d.forbiddenWord;
+    document.getElementById('reveal-word').classList.remove('fw-hidden');
+    document.getElementById('reveal-msg').textContent   =
+      `${S.currentTargetName}에게 이 단어를 말하도록 유도하세요! 🎭`;
+  }
+
+  updateTimer('reveal-timer', d.timer);
+  showScreen('reveal');
+}
+
+// ===========================================================
+// PLAYING PHASE
+// ===========================================================
+
+// ===========================================================
+// TOPIC VOTE PHASE
+// ===========================================================
+
+let _topicVotedIndex = null; // 현재 투표한 주제 인덱스 (null = 미투표)
+
+function _makeTopicBtn(topic, i) {
+  const typeColor = topic.type === '토론' ? 'btn-blue' : topic.type === '자유' ? 'btn-yellow' : topic.type === '커스텀' ? 'btn-purple' : 'btn-pink';
+  const btn = document.createElement('button');
+  btn.className = `btn btn-full ${typeColor}`;
+  btn.id = `tp-btn-${i}`;
+  btn.style.cssText = 'text-align:left;padding:12px 18px;display:flex;align-items:center;gap:8px;';
+  btn.innerHTML = `
+    <span style="font-size:.72rem;opacity:.8;flex-shrink:0;">[${topic.type}]</span>
+    <span style="flex:1;">${esc(topic.text)}</span>
+    <span id="tp-count-btn-${i}" style="background:rgba(255,255,255,.35);border-radius:50px;padding:2px 9px;font-size:.78rem;font-weight:900;min-width:28px;text-align:center;flex-shrink:0;">0</span>
+  `;
+  btn.onclick = () => {
+    const opts = document.getElementById('topic-options');
+    const allBtns = opts.querySelectorAll('button');
+    const prevIdx = _topicVotedIndex;
+
+    if (prevIdx === i) {
+      // 같은 항목 재클릭 → 취소
+      _topicVotedIndex = null;
+      socket.emit('vote-topic', { topicIndex: i });
+      allBtns.forEach(b => { b.classList.remove('faded'); b.style.outline = ''; });
+      document.getElementById('topic-done-alert').style.display = 'none';
+    } else {
+      // 다른 항목 클릭 → 기존 자동 취소 + 새 투표
+      _topicVotedIndex = i;
+      socket.emit('vote-topic', { topicIndex: i });
+      allBtns.forEach(b => { b.classList.add('faded'); b.style.outline = ''; });
+      btn.classList.remove('faded');
+      btn.style.outline = '3px solid rgba(0,0,0,.35)';
+      document.getElementById('topic-done-alert').style.display = 'block';
+    }
+  };
+  return btn;
+}
+
+function _makeTopicProgressRow(topic, i) {
+  const row = document.createElement('div');
+  row.id = `tp-row-${i}`;
+  row.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:.82rem;';
+  row.innerHTML = `
+    <span style="flex:1;font-weight:700;">${esc(topic.text)}</span>
+    <span id="tp-count-${i}" style="font-weight:900;color:var(--pink-dark);">0표</span>
+  `;
+  return row;
+}
+
+function renderTopicVote(d) {
+  _topicVotedIndex = null;
+  document.getElementById('topic-done-alert').style.display = 'none';
+  document.getElementById('custom-topic-input').value = '';
+
+  // 라운드 표시를 헤더에 업데이트
+  const hdr = document.querySelector('#screen-topic-vote h2');
+  if (hdr && d.topicRound) {
+    hdr.textContent = `🗳️ 대화 주제 투표 (${d.topicRound}/${d.maxRounds})`;
+  }
+
+  // 투표 버튼 렌더링
+  const opts = document.getElementById('topic-options');
+  opts.innerHTML = '';
+  d.topics.forEach((topic, i) => opts.appendChild(_makeTopicBtn(topic, i)));
+
+  // 투표 현황 초기화
+  const pw = document.getElementById('topic-progress-wrap');
+  pw.innerHTML = '';
+  d.topics.forEach((topic, i) => pw.appendChild(_makeTopicProgressRow(topic, i)));
+
+  updateTimer('topic-timer', d.timer);
+  showScreen('topic-vote');
+}
+
+function addCustomTopic() {
+  const inp = document.getElementById('custom-topic-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  socket.emit('add-topic', { text });
+  inp.value = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('screen-topic-vote').classList.contains('active')) {
+    addCustomTopic();
+  }
+});
+
+function renderPlaying(d) {
+  S.othersForbiddenWords = d.othersForbiddenWords || [];
+
+  // 라운드 배지 표시
+  const badge = document.getElementById('play-round-badge');
+  if (badge && d.topicRound) {
+    badge.textContent = `주제 ${d.topicRound} / ${d.maxRounds}`;
+  }
+
+  // 대화 주제 배너 표시
+  const topicBanner = document.getElementById('play-topic-banner');
+  if (d.topic) {
+    document.getElementById('play-topic-text').textContent =
+      `[${d.topic.type}] ${d.topic.text}`;
+    topicBanner.style.display = 'block';
+  } else {
+    topicBanner.style.display = 'none';
+  }
+
+  // 금칙어 카드 렌더링
+  const fwList = document.getElementById('play-fw-list');
+  fwList.innerHTML = '';
+
+  // 내 금칙어 — 2개 모두 숨김
+  const myCard = document.createElement('div');
+  myCard.className = 'fw-card fw-card-mine';
+  myCard.innerHTML = `<span class="fw-name">😶 나의 금칙어</span><span class="fw-word fw-hidden-word">??? / ???</span>`;
+  fwList.appendChild(myCard);
+
+  // 다른 플레이어들 금칙어 (forbiddenItems 배열)
+  S.othersForbiddenWords.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'fw-card';
+    const labels = (p.forbiddenItems || []).map(item => {
+      const style = item.caught ? 'text-decoration:line-through;opacity:.4;' : '';
+      if (item.type === 'word') {
+        return `<span class="fw-word" style="${style}">${esc(item.value)}</span>`;
+      } else {
+        return `<span class="fw-word" style="color:var(--purple-dark);font-size:.8rem;${style}">🎭 ${esc(item.text)}</span>`;
+      }
+    }).join('<span style="color:var(--muted);margin:0 4px;">/</span>');
+    card.innerHTML = `<span class="fw-name">👤 ${esc(p.nickname)}</span>${labels || '<span class="fw-hidden-word">???</span>'}`;
+    fwList.appendChild(card);
+  });
+
+  // 초기 점수판 렌더링 (실수 횟수 방식)
+  renderMistakeBoard(d.mistakeCounts || {});
+
+  document.getElementById('chat-wrap').innerHTML = '';
+  document.getElementById('chat-input').value    = '';
+  updateTimer('play-timer', d.timer);
+  showScreen('playing');
+  setTimeout(() => document.getElementById('chat-input').focus(), 80);
+}
+
+// ===========================================================
+// CHAT
+// ===========================================================
+
+function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  socket.emit('chat-message', { message: msg });
+  inp.value = '';
+  inp.focus();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('screen-playing').classList.contains('active')) {
+    sendChat();
+  }
+});
+
+function addMsg(d) {
+  const wrap = document.getElementById('chat-wrap');
+  const isMe = d.playerId === S.myId;
+  const div  = document.createElement('div');
+  div.className = `msg ${isMe ? 'mine' : 'theirs'}`;
+
+  div.innerHTML = `
+    ${!isMe ? `<div class="msg-sender">${esc(d.nickname)}</div>` : ''}
+    <div class="bubble ${d.isForbidden ? 'forbidden' : ''}">${esc(d.message)}</div>
+    ${d.isForbidden ? `<div class="caught-tag">🚨 금칙어 "${esc(d.forbiddenWord)}" 발각!</div>` : ''}
+  `;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+// ===========================================================
+// EMOJI REACTIONS
+// ===========================================================
+
+function sendReaction(emoji) { socket.emit('reaction', { emoji }); }
+
+function showReaction(nickname, emoji) {
+  const pool  = document.getElementById('reaction-pool');
+  const toast = document.createElement('div');
+  toast.className = 'reaction-toast';
+  toast.textContent = `${nickname}: ${emoji}`;
+  pool.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// ===========================================================
+// ROUND RESULT
+// ===========================================================
+
+function renderResult(d) {
+  document.getElementById('result-fw').textContent = d.forbiddenWord;
+  document.getElementById('result-subtitle').textContent = `타겟: ${d.target.nickname}`;
+
+  if (d.caughtPlayer) {
+    document.getElementById('result-emoji').textContent  = '💀';
+    document.getElementById('result-title').textContent  = '금칙어 발각!';
+    document.getElementById('result-caught-banner').style.display = 'block';
+    document.getElementById('result-caught-banner').textContent   =
+      `😱 ${d.caughtPlayer.nickname}이(가) 금칙어를 말했어요!`;
+    document.getElementById('result-safe-banner').style.display   = 'none';
+  } else {
+    document.getElementById('result-emoji').textContent  = '🛡️';
+    document.getElementById('result-title').textContent  = '안전하게 넘겼어요!';
+    document.getElementById('result-safe-banner').style.display   = 'block';
+    document.getElementById('result-safe-banner').textContent     =
+      `✨ ${d.target.nickname}이(가) 금칙어를 피했어요!`;
+    document.getElementById('result-caught-banner').style.display = 'none';
+  }
+
+  const sb = document.getElementById('result-scoreboard');
+  sb.innerHTML = '';
+  const ranks = ['🥇','🥈','🥉'];
+  d.players.forEach((p, i) => {
+    const cls  = p.score > 0 ? 'score-pos' : p.score < 0 ? 'score-neg' : 'score-zero';
+    const isMe = p.id === S.myId;
+    const row  = document.createElement('div');
+    row.className = 'score-row';
+    row.innerHTML = `
+      <div class="score-rank">${ranks[i] || (i+1)}</div>
+      <div class="score-name">${esc(p.nickname)}${isMe ? ' <span class="badge badge-me">나</span>' : ''}</div>
+      <div class="score-pts ${cls}">${p.score >= 0 ? '+' : ''}${p.score}점</div>
+    `;
+    sb.appendChild(row);
+  });
+
+  const actions = document.getElementById('result-actions');
+  actions.innerHTML = '';
+  if (S.isHost) {
+    const btn = document.createElement('button');
+    btn.className = `btn btn-full btn-lg ${d.isLastRound ? 'btn-yellow' : 'btn-pink'}`;
+    btn.textContent = d.isLastRound ? '🏆 최종 결과 보기' : '▶️ 다음 라운드';
+    btn.onclick = () => { btn.disabled = true; socket.emit('next-round'); };
+    actions.appendChild(btn);
+  } else {
+    actions.innerHTML = `<p style="text-align:center;color:var(--muted);font-size:.88rem;">⏳ 방장이 다음 라운드를 시작하길 기다리는 중...</p>`;
+  }
+
+  showScreen('result');
+}
+
+// ===========================================================
+// GAME OVER
+// ===========================================================
+
+function renderGameOver(d) {
+  const sb = document.getElementById('go-scoreboard');
+  sb.innerHTML = '';
+  const ranks  = ['🥇','🥈','🥉'];
+  const emojis = ['🏆','😅','😭'];
+  // 정렬: 실수 적을수록 좋음 (서버에서 이미 정렬되어 옴)
+  d.players.forEach((p, i) => {
+    const isMe  = p.id === S.myId;
+    const cls   = p.mistakes === 0 ? 'score-pos' : p.mistakes <= 2 ? 'score-zero' : 'score-neg';
+    const row   = document.createElement('div');
+    row.className = 'score-row';
+    row.innerHTML = `
+      <div class="score-rank" style="font-size:1.4rem">${ranks[i] || (i + 1)}</div>
+      <div class="score-name">${esc(p.nickname)}${isMe ? ' <span class="badge badge-me">나</span>' : ''}</div>
+      <div class="score-pts ${cls}" style="font-size:1.15rem;">${p.mistakes} 회</div>
+    `;
+    sb.appendChild(row);
+  });
+
+  // 타이틀 멘트
+  const myResult = d.players.find(p => p.id === S.myId);
+  if (myResult) {
+    const ment = myResult.mistakes === 0
+      ? '완벽해요! 한 번도 안 걸렸어요 🎉'
+      : `총 ${myResult.mistakes}번 걸렸어요 😅`;
+    document.querySelector('#screen-gameover .subtitle').textContent = ment;
+  }
+
+  showScreen('gameover');
+}
+
+// ===========================================================
+// TIMER UTILITIES
+// ===========================================================
+
+// Map screen name → timer element id
+const TIMER_MAP = {
+  'screen-submission': 'sub-timer',
+  'screen-voting':     'vote-timer',
+  'screen-topic-vote': 'topic-timer',
+  'screen-playing':    'play-timer',
+};
+
+function updateTimer(id, seconds) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = seconds;
+  el.classList.remove('urgent');
+}
+
+// ===========================================================
+// SOCKET EVENTS
+// ===========================================================
+
+socket.on('connect', () => { S.myId = socket.id; });
+
+// Global error messages
+socket.on('error-msg', msg => {
+  // Show alert on whichever screen is active
+  const active = document.querySelector('.screen.active');
+  if (active?.id === 'screen-room') roomAlert(msg, 'error');
+  else alert(msg);
+});
+
+// Waiting room updates
+socket.on('room-state', room => {
+  S.players = room.players;
+  if (document.getElementById('screen-room').classList.contains('active')) renderRoom(room);
+  else if (document.getElementById('screen-gameover').classList.contains('active')) {
+    // Game over → back to waiting room
+    renderRoom(room);
+    showScreen('room');
+  }
+});
+
+socket.on('player-joined', d => {
+  S.players = d.room.players;
+  if (document.getElementById('screen-room').classList.contains('active')) {
+    renderRoom(d.room);
+    roomAlert(`👋 ${d.player.nickname}이(가) 입장했어요!`, 'success');
+  }
+});
+
+socket.on('player-left', d => {
+  S.players = d.room.players;
+  if (document.getElementById('screen-room').classList.contains('active')) {
+    renderRoom(d.room);
+    roomAlert(`👋 ${d.nickname}이(가) 나갔어요.`, 'info');
+  }
+});
+
+// Phase transitions
+socket.on('phase-change', d => {
+  switch (d.phase) {
+    case 'submission': renderSubmission(d); break;
+    case 'voting':     renderVoting(d);     break;
+    case 'topic-vote': renderTopicVote(d);  break;
+    case 'playing':    renderPlaying(d);    break;
+  }
+});
+
+// 주제 투표 현황 업데이트
+socket.on('topic-vote-progress', d => {
+  for (const [idx, count] of Object.entries(d.votes)) {
+    const rowEl = document.getElementById(`tp-count-${idx}`);
+    if (rowEl) rowEl.textContent = `${count}표`;
+    const btnEl = document.getElementById(`tp-count-btn-${idx}`);
+    if (btnEl) btnEl.textContent = count;
+  }
+});
+
+// 커스텀 주제 추가됨 (다른 플레이어가 추가한 경우 포함)
+socket.on('topic-added', d => {
+  const opts = document.getElementById('topic-options');
+  const pw   = document.getElementById('topic-progress-wrap');
+  if (!opts || !pw) return;
+  opts.appendChild(_makeTopicBtn(d.topic, d.index));
+  pw.appendChild(_makeTopicProgressRow(d.topic, d.index));
+});
+
+// (action-vote-progress removed — merged into vote-progress via unified vote-item)
+
+// 실수 횟수 스코어보드 렌더링 헬퍼
+// mistakeCounts = { [playerId]: count } (없으면 0)
+function renderMistakeBoard(mistakeCounts) {
+  const sb = document.getElementById('play-scoreboard');
+  if (!sb) return;
+  sb.innerHTML = '';
+  S.players.forEach(p => {
+    const isMe  = p.id === S.myId;
+    const count = mistakeCounts[p.id] ?? 0;
+    const row   = document.createElement('div');
+    row.className = 'score-row';
+    row.innerHTML = `
+      <div class="score-name">${esc(p.nickname)}${isMe ? ' <span class="badge badge-me">나</span>' : ''}</div>
+      <div class="score-pts" style="color:${isMe ? 'var(--muted)' : count > 0 ? 'var(--red-dark)' : 'var(--green-dark)'}">
+        ${isMe ? '?? 회' : `${count} 회`}
+      </div>
+    `;
+    sb.appendChild(row);
+  });
+}
+
+// 금칙어/행동 발각 업데이트 (score-update 대체)
+socket.on('mistake-update', d => {
+  // 점수판 갱신
+  renderMistakeBoard(d.mistakeCounts || {});
+
+  // caught가 없으면 이펙트 없음 (본인이 걸린 경우 서버가 null로 보냄)
+  if (!d.caught) return;
+
+  // 발각된 플레이어의 금칙어 카드 취소선 처리
+  const target = S.othersForbiddenWords.find(p => p.id === d.caught.id);
+  if (target) {
+    const item = target.forbiddenItems?.find(i =>
+      (i.type === 'word' && i.value === d.caught.word) ||
+      (i.type === 'action' && i.text === d.caught.word)
+    );
+    if (item) {
+      item.caught = true;
+      const fwList = document.getElementById('play-fw-list');
+      if (fwList) {
+        const cards = fwList.querySelectorAll('.fw-card:not(.fw-card-mine)');
+        const idx   = S.othersForbiddenWords.indexOf(target);
+        if (cards[idx]) {
+          const labels = (target.forbiddenItems || []).map(fi => {
+            const sty = fi.caught ? 'text-decoration:line-through;opacity:.4;' : '';
+            if (fi.type === 'word') return `<span class="fw-word" style="${sty}">${esc(fi.value)}</span>`;
+            return `<span class="fw-word" style="color:var(--purple-dark);font-size:.8rem;${sty}">🎭 ${esc(fi.text)}</span>`;
+          }).join('<span style="color:var(--muted);margin:0 4px;">/</span>');
+          cards[idx].innerHTML = `<span class="fw-name">👤 ${esc(target.nickname)}</span>${labels}`;
+        }
+      }
+    }
+  }
+
+  // 이펙트 표시 (본인이 걸린 경우 caught=null이므로 여기 안 옴)
+  showCaughtToast(d.caught);
+});
+
+function showCaughtToast(caught) {
+  // 🔴 화면 플래시 이펙트
+  const overlay = document.getElementById('caught-overlay');
+  if (overlay) {
+    overlay.classList.remove('flash');
+    void overlay.offsetWidth; // reflow
+    overlay.classList.add('flash');
+  }
+
+  // 토스트 메시지
+  const pool  = document.getElementById('reaction-pool');
+  const toast = document.createElement('div');
+  toast.className = 'reaction-toast caught-toast';
+  if (caught.isAction) {
+    toast.textContent = `🎭 ${caught.nickname} 행동 발각! "${caught.word}" -1점`;
+  } else {
+    toast.textContent = `🚨 ${caught.nickname} 금칙어 발각! "${caught.word}" -1점`;
+  }
+  pool.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+
+  // 채팅창에 시스템 메시지 추가
+  const wrap = document.getElementById('chat-wrap');
+  if (wrap) {
+    const div = document.createElement('div');
+    div.className = 'msg msg-system';
+    if (caught.isAction) {
+      div.innerHTML = `<span class="bubble-system action">🎭 ${esc(caught.nickname)}이(가) 행동금칙어 「${esc(caught.word)}」 발각! -1점</span>`;
+    } else {
+      div.innerHTML = `<span class="bubble-system">🚨 ${esc(caught.nickname)}이(가) 「${esc(caught.word)}」 발각! -1점</span>`;
+    }
+    wrap.appendChild(div);
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+}
+
+// Submission progress counter
+socket.on('submission-progress', d => {
+  setProgBar('sub-prog-bar', 'sub-prog-text', d.submitted, d.total);
+});
+
+// Vote progress updates (indexed by item index)
+socket.on('vote-progress', d => {
+  setProgBar('vote-prog-bar', 'vote-prog-text', d.count, d.total);
+  for (const [idx, count] of Object.entries(d.votes)) {
+    const el = document.getElementById(`vi-${idx}`);
+    if (el) el.textContent = count;
+  }
+});
+
+// Server timer ticks — update whichever timer is on screen
+socket.on('timer-tick', remaining => {
+  const active = document.querySelector('.screen.active');
+  if (!active) return;
+  const timerId = TIMER_MAP[active.id];
+  if (!timerId) return;
+  const el = document.getElementById(timerId);
+  if (!el) return;
+  el.textContent = remaining;
+  if (remaining <= 10) el.classList.add('urgent');
+  else                 el.classList.remove('urgent');
+
+  // 플레이 화면에서만 마지막 10초 카운트다운 오버레이 표시
+  const overlay = document.getElementById('countdown-overlay');
+  const numEl   = document.getElementById('countdown-number');
+  if (active.id === 'screen-playing' && remaining <= 10 && remaining > 0) {
+    numEl.textContent = remaining;
+    // 숫자가 바뀔 때마다 애니메이션 재실행
+    numEl.style.animation = 'none';
+    numEl.offsetHeight; // reflow
+    numEl.style.animation = '';
+    overlay.classList.add('visible');
+  } else {
+    overlay.classList.remove('visible');
+  }
+});
+
+// Chat messages
+socket.on('new-message', addMsg);
+
+// Emoji reactions
+socket.on('reaction', d => showReaction(d.nickname, d.emoji));
+
+// Game over
+socket.on('game-over', renderGameOver);
+
+// ===========================================================
+// HELPERS
+// ===========================================================
+
+function setProgBar(barId, textId, val, total) {
+  const pct = total > 0 ? Math.min(100, (val / total) * 100) : 0;
+  document.getElementById(barId).style.width = pct + '%';
+  document.getElementById(textId).textContent = `${val} / ${total}`;
+}
+
+// Safely escape HTML to prevent XSS in chat messages
+function esc(str) {
+  const d = document.createElement('div');
+  d.appendChild(document.createTextNode(str));
+  return d.innerHTML;
+}
+</script>
+
+<!-- 마지막 10초 카운트다운 오버레이 -->
+<div id="countdown-overlay">
+  <span id="countdown-number"></span>
+</div>
+
+</body>
+</html>

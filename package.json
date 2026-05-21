@@ -1,0 +1,13 @@
+{
+  "name": "forbidden-word-game",
+  "version": "1.0.0",
+  "description": "실시간 금칙어 파티 게임 🚫",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  }
+}
